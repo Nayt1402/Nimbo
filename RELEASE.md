@@ -1,8 +1,9 @@
-**Windows 11 x64 · Portable alpha**
+**Windows 11 x64 • Alpha**
 
-Extract the entire ZIP and run Nimbo.exe. This release adds Windows accent colors, four optional themes and three-line previews. Double-click to copy a whole entry. No automatic paste.
+Download NimboSetup.exe under Assets. Close the older version first. No separate Python installation required. This update compresses screenshots losslessly and releases preview resources when hidden. The installer is unsigned.
 
-Распакуйте ZIP целиком и запустите Nimbo.exe. В этой версии появились системный цвет Windows, четыре темы и предпросмотр до трёх строк. Двойной щелчок копирует запись целиком без автоматической вставки.
+Скачайте NimboSetup.exe в разделе Assets. Перед установкой сохраните важные записи и закройте старую версию через значок → Выход. Добавлено сжатие снимков без потери качества и освобождение ресурсов скрытой панели. Установщик без цифровой подписи. Версия для тестирования.
 
-Unsigned / Без цифровой подписи. SHA-256
-`8397dc4e85edc7dfcb7f5f91e4f70d2e00e9017fa1b4d5fa30f111f136eca418`
+SHA-256 · NimboSetup.exe
+
+`6a190edb277c8bcdcc1d07e2ef1f5fe63a0d733f81ea4e6cfe3661867810f29d`

@@ -1,16 +1,18 @@
 """Nimbo — локальная история буфера на время работы приложения."""
 import sys
+import re
 import ctypes
 import startup
+from storage import Snapshot
 from PySide6.QtGui import QActionGroup, QPalette
 THEMES = {"system":"Как в Windows", "graphite":"Графит", "ice":"Синий лёд",
           "obsidian":"Обсидиан", "mist":"Светлый туман"}
 
 from PySide6.QtCore import QRect
 from cards import Cards
-from PySide6.QtGui import QColor, QLinearGradient, QFontDatabase, QPen
+from PySide6.QtGui import QColor, QLinearGradient, QPen
 from PySide6.QtCore import QSettings
-from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtGui import QPixmapCache, QPainterPath
 from PySide6.QtGui import QPainter
 
 from pathlib import Path
@@ -142,6 +144,7 @@ class Panel(QWidget):
         self.theme_timer = QTimer(self)
         self.theme_timer.timeout.connect(self.refresh_theme)
         self.theme_timer.start(6000)
+        QPixmapCache.setCacheLimit(512)
         self.toggle(False)
 
     def search_mode(self, enabled):
@@ -214,9 +217,10 @@ class Panel(QWidget):
         ok = ctypes.windll.psapi.GetProcessMemoryInfo(
             ctypes.c_void_p(-1),ctypes.byref(info),info.cb)
         value = f"{info.working/1048576:.1f} МБ" if ok else "нет данных"
+        pics = sum(v.size + v.small.sizeInBytes() for v,_ in self.items if isinstance(v,Snapshot))
         QMessageBox.information(None,"Nimbo • Память",
             f"Процесс {Path(sys.executable).name}   ·   PID {os.getpid()}\n"
-            f"Рабочий набор — {value}\nЗаписей в истории — {len(self.items)} из 100")
+            f"Рабочий набор — {value}\nИзображения в истории — {pics/1048576:.2f} МБ\nЗаписей в истории — {len(self.items)} из 100")
 
     def taskbar(self):
         import os
@@ -308,14 +312,29 @@ class Panel(QWidget):
         hover = QColor(card).darker(106).name() if light else QColor(card).lighter(130).name()
         selected = card
         shape = "board" if self.settings.value("shape","board") == "board" else "cloud"
-        svg = Path(__file__).with_name(shape+".svg").read_text(encoding="utf-8")
-        renderer = QSvgRenderer(svg.replace("#242424","#222222" if self.system_state[0] else "#fafafa").encode())
+        tray_color = QColor("#222222" if self.system_state[0] else "#fafafa")
         icon = QIcon()
         for size in (16,20,24,32,48,64):
             pix = QPixmap(size,size)
             pix.fill(Qt.transparent)
             painter = QPainter(pix)
-            renderer.render(painter)
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.scale(size/32,size/32)
+            painter.setPen(QPen(tray_color,2.5,Qt.SolidLine,Qt.RoundCap))
+            if shape == "board":
+                painter.drawRoundedRect(5,6,22,23,3,3)
+                painter.setBrush(tray_color)
+                painter.drawRoundedRect(11,3,10,5,2,2)
+                painter.drawLine(11,15,21,15)
+                painter.drawLine(11,21,18,21)
+            else:
+                path = QPainterPath()
+                path.moveTo(8,26)
+                path.cubicTo(-1,26,-1,13,7,12)
+                path.cubicTo(9,1,24,3,25,14)
+                path.cubicTo(33,14,33,26,25,26)
+                path.closeSubpath()
+                painter.fillPath(path,tray_color)
             painter.end()
             icon.addPixmap(pix)
         glass = QPixmap(36,36)
@@ -330,7 +349,7 @@ class Panel(QWidget):
         self.zoom.setIconSize(QSize(17,17))
         self.tray.setIcon(icon)
         self.setWindowIcon(icon)
-        font = "Segoe UI Variable Text" if "Segoe UI Variable Text" in QFontDatabase.families() else "Segoe UI"
+        font = "Segoe UI"
 
         ink = "white" if light else "#132333"
         surface = "rgba(255,255,255,185)" if light else "rgba(255,255,255,16)"
@@ -392,6 +411,12 @@ class Panel(QWidget):
         self.activateWindow()
         self.rows.setFocus()
 
+    def hideEvent(self,event):
+        super().hideEvent(event)
+        self.cards.reset()
+        self.rows.clear()
+        QPixmapCache.clear()
+
     def changeEvent(self,event):
         super().changeEvent(event)
         if event.type() == event.Type.ActivationChange and hasattr(self, "pending_hide"):
@@ -402,7 +427,8 @@ class Panel(QWidget):
 
     def toggle(self,paused):
         self.tray.setToolTip("Nimbo • " + ("пауза" if paused else "история включена"))
-        self.render()
+        if self.isVisible():
+            self.render()
 
     def capture(self):
         if self.pause.isChecked() or self.busy:
@@ -416,6 +442,7 @@ class Panel(QWidget):
             value = self.clip.image()
             if value.isNull() or value.sizeInBytes() > 16000000:
                 return
+            value = Snapshot(value)
         elif data.hasText():
             value = data.text()
             if not value.strip() or len(value)>200000:
@@ -427,10 +454,10 @@ class Panel(QWidget):
             self.items.remove(entry)
         self.items.insert(0,entry or [value,False])
         def memory():
-            return sum(e[0].sizeInBytes() for e in self.items if isinstance(e[0],QImage))
+            return sum(e[0].size + e[0].small.sizeInBytes() for e in self.items if isinstance(e[0],Snapshot))
         while len(self.items)>100 or memory()>24000000:
             index = next(i for i in reversed(range(len(self.items)))
-                         if not self.items[i][1] and (memory()<=24000000 or isinstance(self.items[i][0],QImage)))
+                         if not self.items[i][1] and (memory()<=24000000 or isinstance(self.items[i][0],Snapshot)))
             self.items.pop(index)
         if self.isVisible():
             self.render()
@@ -442,15 +469,23 @@ class Panel(QWidget):
         query = self.search.text().casefold()
         for i in sorted(range(len(self.items)),key=lambda i:not self.items[i][1]):
             value,pinned = self.items[i]
-            pic = isinstance(value,QImage)
-            label = f"Изображение {value.width()} × {value.height()}" if pic else value
+            pic = isinstance(value,Snapshot)
+            label = f"Изображение {value.meta[0]} × {value.meta[1]}" if pic else value
             if query not in label.casefold():
                 continue
-            row = QListWidgetItem(" ".join(label.split()))
+            # Stop once the visible preview is full, even on very large clips.
+            parts, length = [], 0
+            for match in re.finditer(r"\S+",label):
+                part = label[match.start():min(match.end(),match.start()+1024)]
+                parts.append(part)
+                length += len(part)
+                if length >= 1024:
+                    break
+            row = QListWidgetItem(" ".join(parts)[:1024])
             row.setSizeHint(QSize(100,max(76,3*self.rows.fontMetrics().height()+24)))
             row.setData(Qt.UserRole,i)
             if pic:
-                row.setIcon(QIcon(QPixmap.fromImage(value.scaled(170,110,Qt.KeepAspectRatio))))
+                row.setIcon(QIcon(QPixmap.fromImage(value.small)))
             self.rows.addItem(row)
         self.rows.setCurrentRow(0)
         self.feedback.stop()
@@ -497,6 +532,7 @@ class Panel(QWidget):
                 self.clip.setText(value)
                 ok = self.clip.text() == value
             else:
+                value = value.restore()
                 self.clip.setImage(value)
                 ok = self.clip.ownsClipboard() or self.clip.image() == value
             if win and ok:
