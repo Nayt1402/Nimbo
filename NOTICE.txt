@@ -1,0 +1,6 @@
+Python 3.13.12 (see runtime/LICENSE.txt).
+Qt 6.10.2, PySide6 Essentials and Shiboken6 6.10.2 are dynamically loaded under LGPLv3. See LGPL-3 and GPL-3. Users may replace the libraries with compatible builds and debug such changes.
+Sources:
+https://download.qt.io/archive/qt/6.10/6.10.2/submodules/
+https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.10.2
+https://www.python.org/ftp/python/3.13.12/
