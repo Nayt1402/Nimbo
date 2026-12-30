@@ -20,12 +20,12 @@ for n in range(110):
     img=QImage(128,96,QImage.Format_ARGB32)
     img.fill(0xff000000+n)
     p.clip.setImage(img)
-assert len(p.items)==100
+assert len(p.items)==110
 p.open_panel()
 app.processEvents()
-assert p.rows.count()==100
+assert p.rows.count()==110
 p.hide()
-assert p.rows.count()==0 and len(p.items)==100
+assert p.rows.count()==0 and len(p.items)==110
 p.open_panel()
-assert p.rows.count()==100
+assert p.rows.count()==110
 print('PASS')

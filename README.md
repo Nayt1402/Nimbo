@@ -1,39 +1,41 @@
 # Nimbo
 
-**Clipboard history for Windows 11 x64** · **История буфера обмена для Windows 11**
+**Clipboard history for Windows 11 x64** · **История буфера обмена для Windows 11 x64**
 
-[Download NimboSetup.exe · Скачать установщик](https://github.com/Nayt1402/Nimbo/releases/download/v0.7.0/NimboSetup.exe)  |  [All releases · Все версии](https://github.com/Nayt1402/Nimbo/releases)
+[Download / Скачать](https://github.com/Nayt1402/Nimbo/releases) · [Русский](#русский) · [Build / Сборка](#build--сборка) · [Third-party notices](NOTICE.txt)
 
-![Nimbo clipboard panel](preview.png)
+![Nimbo clipboard panel / Панель истории Nimbo](preview.png)
 
 ## English
 
-Find a screenshot or a snippet you copied earlier without leaving the app you’re working in. Nimbo keeps up to 100 entries in memory. Open the tray icon, search with **Ctrl+F**, then double-click a card to copy the full item. Paste wherever you want with **Ctrl+V**.
+Copy several snippets or screenshots, then choose the one you need from the tray. Nimbo keeps text and images in memory while it runs. Pin items you want to keep at hand, search the list, or pause capture before copying something private.
 
-- Pin frequently used entries and remove individual items with the three-dot menu.
-- Resize the panel and follow the Windows accent color or select one of four themes.
-- Right-click the tray icon to pause recording, check memory usage or disable startup.
+1. Save any clips you need and quit the previous version from its tray menu. Run the **0.8.0 Setup** file and open Nimbo from Start. Windows startup is enabled on first launch. Right-click the tray icon to change it.
+2. Click the tray icon to open the panel. Press **Ctrl+F** to search. Double-click an item to copy it, then use **Ctrl+V** in the destination app.
+3. Right-click the tray icon for themes, pause and memory usage. The NightFlow theme animates while visible. Existing theme choices survive updates.
 
-Close older versions before running the unsigned alpha installer. No separate Python installation is needed. The interface is in Russian. Recording and startup are enabled on first launch. Pause before copying secrets. Exiting clears all entries, including pins. Windows clipboard history is managed separately.
+**What stays in memory?** History and pins disappear when Nimbo exits. There is no fixed item count. Each text item is limited to 200,000 characters, each image to 16 MB before compression. Images and thumbnails share 24 MB. Older unpinned images can be evicted. A full budget of pinned images can prevent new captures. Windows clipboard history is managed separately.
 
 ## Русский
 
-Nimbo хранит в памяти до 100 скопированных текстов и изображений. Нажмите значок у часов и найдите запись через **Ctrl+F**. Один щелчок выделяет карточку, двойной копирует её содержимое. Вставьте запись в нужное поле через **Ctrl+V**.
+Скопируйте несколько фрагментов текста и снимков экрана подряд. В нужный момент откройте историю у часов, найдите запись и скопируйте её снова. Часто используемые записи можно закрепить.
 
-- Булавка закрепляет запись, а три точки открывают корзину.
-- Размер окна запоминается. Можно выбрать цвета Windows или одну из четырёх тем.
-- Правый клик по значку открывает настройки автозапуска, паузу и сведения о памяти.
+1. Сохраните нужные записи и завершите старую версию через меню в трее. Скачайте **Setup 0.8.0**, установите программу и откройте её через «Пуск». Автозапуск включается при первом старте. Его можно отключить в меню значка.
+2. Левый клик по значку открывает панель. **Ctrl+F** включает поиск. Дважды щёлкните по записи и нажмите **Ctrl+V** в нужном приложении.
+3. Правый клик открывает выбор темы, паузу и данные об использовании памяти. В версии 0.8.0 появились тема NightFlow, плавная прокрутка и загрузка миниатюр по мере просмотра.
 
-Перед установкой закройте старую версию через «Выход». Для установки нужен только **NimboSetup.exe**. Это тестовая сборка без цифровой подписи. При первом запуске включаются запись и автозапуск. Приостанавливайте запись перед копированием паролей. Выход очищает все записи, включая закреплённые. Системная история Windows управляется отдельно.
+**Хранение данных.** При выходе история и закрепления исчезают. Перед копированием паролей ставьте запись на паузу. История Windows управляется отдельно. Число записей не ограничено, поэтому расход памяти зависит от содержимого. Лимит текста составляет 200 000 символов, картинки до сжатия — 16 МБ. У изображений и миниатюр общий бюджет 24 МБ. Старые незакреплённые снимки могут удаляться. Если весь бюджет занят закреплёнными, новый снимок может не сохраниться.
 
-## Development · Разработка
+## Build / Сборка
 
-Python 3.13 x64 · PySide6 · NSIS
+Python 3.13 x64 · PySide6 Essentials 6.10.2 · Windows
 
-```powershell
+```bat
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe main.py
 ```
 
-[Build guide · Сборка](GUIDE.md) · [Changes · Изменения](RELEASE.md) · [Third-party notices](NOTICE.txt)
+Run each test script in a separate process with QtTest available. For a PyInstaller build run `build.cmd`. The embedded Python distribution uses [launcher.c](launcher.c) and a runtime folder. See [packaging notes](GUIDE.md).
+
+Запускайте каждый файл тестов отдельно в окружении с QtTest. Для сборки через PyInstaller используйте `build.cmd`. [Подробнее об установщике](GUIDE.md). Сборки без цифровой подписи.

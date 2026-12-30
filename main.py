@@ -1,11 +1,13 @@
 """Nimbo — локальная история буфера на время работы приложения."""
 import sys
-import re
+from time import perf_counter
+from history import HistoryView,pack,unpack
+from night import glass
 import ctypes
 import startup
 from storage import Snapshot
 from PySide6.QtGui import QActionGroup, QPalette
-THEMES = {"system":"Как в Windows", "graphite":"Графит", "ice":"Синий лёд",
+THEMES = {"system":"Как в Windows", "night":"NightFlow", "graphite":"Графит", "ice":"Синий лёд",
           "obsidian":"Обсидиан", "mist":"Светлый туман"}
 
 from PySide6.QtCore import QRect
@@ -71,18 +73,26 @@ class Panel(QWidget):
         layout.addLayout(top)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Поиск по истории")
-        self.search.textChanged.connect(self.render)
+        self.filter_delay=QTimer(self)
+        self.filter_delay.setSingleShot(True)
+        self.filter_delay.timeout.connect(self.render)
+        self.search.textChanged.connect(self.query_changed)
         self.search.setClearButtonEnabled(True)
         self.search.hide()
         self.zoom.toggled.connect(self.search_mode)
         layout.addWidget(self.search)
-        self.rows = QListWidget()
+        self.rows = HistoryView()
+        self.clock=QTimer(self)
+        self.clock.setTimerType(Qt.PreciseTimer)
+        self.clock.setSingleShot(True)
+        self.clock.timeout.connect(self.frame)
+        self.started=perf_counter()
         self.cards = Cards(self)
         self.rows.setItemDelegate(self.cards)
         self.rows.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.rows.setIconSize(QSize(85,55))
-        self.rows.itemDoubleClicked.connect(self.copy_item)
-        self.rows.itemClicked.connect(self.selected_only)
+        self.rows.doubleClicked.connect(self.copy_item)
+        self.rows.clicked.connect(self.selected_only)
         layout.addWidget(self.rows)
         self.tip = QLabel()
         self.tip.setObjectName("tip")
@@ -97,7 +107,7 @@ class Panel(QWidget):
         QShortcut('Esc',self,activated=self.escape)
         QShortcut('Ctrl+F',self,activated=lambda:self.search_mode(True))
         self.tray = QSystemTrayIcon(self)
-        self.theme = self.settings.value("theme","system")
+        self.theme = self.settings.value("theme","night")
         if self.theme not in THEMES:
             self.theme = "system"
         self.light = None
@@ -143,7 +153,6 @@ class Panel(QWidget):
 
         self.theme_timer = QTimer(self)
         self.theme_timer.timeout.connect(self.refresh_theme)
-        self.theme_timer.start(6000)
         QPixmapCache.setCacheLimit(512)
         self.toggle(False)
 
@@ -218,9 +227,10 @@ class Panel(QWidget):
             ctypes.c_void_p(-1),ctypes.byref(info),info.cb)
         value = f"{info.working/1048576:.1f} МБ" if ok else "нет данных"
         pics = sum(v.size + v.small.sizeInBytes() for v,_ in self.items if isinstance(v,Snapshot))
+        texts=sum(sys.getsizeof(v) for v,_ in self.items if isinstance(v,(str,bytes)))
         QMessageBox.information(None,"Nimbo • Память",
             f"Процесс {Path(sys.executable).name}   ·   PID {os.getpid()}\n"
-            f"Рабочий набор — {value}\nИзображения в истории — {pics/1048576:.2f} МБ\nЗаписей в истории — {len(self.items)} из 100")
+            f"Рабочий набор — {value}\nИзображения в истории — {pics/1048576:.2f} МБ\nТекст в истории — {texts/1048576:.2f} МБ\nЗаписей в истории — {len(self.items)}")
 
     def taskbar(self):
         import os
@@ -245,7 +255,30 @@ class Panel(QWidget):
         painter.setPen(QPen(QColor(0,0,0,45) if self.light else QColor(255,255,255,50),1))
         painter.setBrush(gradient)
         painter.drawRoundedRect(self.rect().adjusted(1,1,-1,-1),16,16)
+        if self.theme=="night":
+            glass(painter,self.width(),self.height(),perf_counter()-self.started)
         painter.end()
+
+    def motion(self):
+        if self.theme=="night" and self.isVisible():
+            self.next_frame=perf_counter()
+            self.frame()
+        else:
+            self.clock.stop()
+
+    def frame(self):
+        if not self.isVisible() or self.theme!="night":
+            return
+        now=perf_counter()
+        hz=min(144,max(60,self.screen().refreshRate() or 60))
+        self.next_frame=max(self.next_frame+1/hz,now+0.5/hz)
+        self.update()
+        self.clock.start(max(1,round((self.next_frame-now)*1000)))
+
+    def showEvent(self,event):
+        super().showEvent(event)
+        self.theme_timer.start(6000)
+        self.motion()
 
     def choose(self, shape):
         self.settings.setValue("shape",shape)
@@ -284,10 +317,12 @@ class Panel(QWidget):
             self.apply_theme(state[0] if self.theme=="system" else self.theme=="mist")
 
     def apply_theme(self, light):
+        self.motion()
         self.light = light
         fg = "#17191c" if light else "#f7f7fa"
         muted = "#4a515e" if light else "#c4c9d1"
         preset = {
+            "night":("#221932","#080912","#302940","#dcc5ff"),
             "graphite":("#292929","#1e1e1e","#383838","#ededed"),
             "ice":("#244e78","#0b213a","#32567a","#91e4ff"),
             "obsidian":("#101116","#050609","#1c1e26","#dabaff"),
@@ -366,7 +401,7 @@ class Panel(QWidget):
             QPushButton#primary {{background:{accent};color:{ink};font-weight:600}}
             QLineEdit {{padding:9px 12px;border-bottom:2px solid {muted}}}
             QLineEdit:focus {{border-bottom:2px solid {accent}}}
-            QListWidget {{border:none;outline:0}}
+            QListView {{border:none;outline:0}}
             QListWidget::item {{background:{surface};border:1px solid {edge};border-radius:10px;padding:14px;margin:3px 0px}}
             QListWidget::item:hover {{background:{hover}}}
             QListWidget::item:selected {{background:{selected};color:{fg};border-left:3px solid {accent}}}
@@ -412,6 +447,9 @@ class Panel(QWidget):
         self.rows.setFocus()
 
     def hideEvent(self,event):
+        self.clock.stop()
+        self.filter_delay.stop()
+        self.theme_timer.stop()
         super().hideEvent(event)
         self.cards.reset()
         self.rows.clear()
@@ -447,47 +485,36 @@ class Panel(QWidget):
             value = data.text()
             if not value.strip() or len(value)>200000:
                 return
+            value=pack(value)
         else:
             return
         entry = next((e for e in self.items if e[0] == value),None)
         if entry:
             self.items.remove(entry)
         self.items.insert(0,entry or [value,False])
-        def memory():
-            return sum(e[0].size + e[0].small.sizeInBytes() for e in self.items if isinstance(e[0],Snapshot))
-        while len(self.items)>100 or memory()>24000000:
-            index = next(i for i in reversed(range(len(self.items)))
-                         if not self.items[i][1] and (memory()<=24000000 or isinstance(self.items[i][0],Snapshot)))
-            self.items.pop(index)
+        if isinstance(value,Snapshot):
+            size=sum(v.size+v.small.sizeInBytes() for v,_ in self.items if isinstance(v,Snapshot))
+            for i in range(len(self.items)-1,-1,-1):
+                if size<=24000000:
+                    break
+                pic,pinned=self.items[i]
+                if not pinned and isinstance(pic,Snapshot):
+                    size-=pic.size+pic.small.sizeInBytes()
+                    self.items.pop(i)
         if self.isVisible():
             self.render()
 
+    def query_changed(self,query):
+        if len(self.items)>500 and query:
+            self.filter_delay.start(110)
+        else:
+            self.render()
+
     def render(self):
+        self.filter_delay.stop()
         self.clear.setEnabled(bool(self.items))
         self.cards.reset()
-        self.rows.clear()
-        query = self.search.text().casefold()
-        for i in sorted(range(len(self.items)),key=lambda i:not self.items[i][1]):
-            value,pinned = self.items[i]
-            pic = isinstance(value,Snapshot)
-            label = f"Изображение {value.meta[0]} × {value.meta[1]}" if pic else value
-            if query not in label.casefold():
-                continue
-            # Stop once the visible preview is full, even on very large clips.
-            parts, length = [], 0
-            for match in re.finditer(r"\S+",label):
-                part = label[match.start():min(match.end(),match.start()+1024)]
-                parts.append(part)
-                length += len(part)
-                if length >= 1024:
-                    break
-            row = QListWidgetItem(" ".join(parts)[:1024])
-            row.setSizeHint(QSize(100,max(76,3*self.rows.fontMetrics().height()+24)))
-            row.setData(Qt.UserRole,i)
-            if pic:
-                row.setIcon(QIcon(QPixmap.fromImage(value.small)))
-            self.rows.addItem(row)
-        self.rows.setCurrentRow(0)
+        self.rows.rebuild(self.items,self.search.text().casefold())
         self.feedback.stop()
         self.reset_tip()
 
@@ -495,7 +522,7 @@ class Panel(QWidget):
         query = self.search.text()
         self.tip.setText("На паузе" if self.pause.isChecked() else
                          "Пока пусто" if not self.items else
-                         f"Найдено {self.rows.count()}" if query else f"{len(self.items)} / 100")
+                         f"Найдено {self.rows.count()}" if query else f"Записей   {len(self.items)}")
 
     def current(self):
         row = self.rows.currentItem()
@@ -525,7 +552,7 @@ class Panel(QWidget):
         i = row.data(Qt.UserRole) if row is not None else self.current()
         if i is None or self.busy or not 0 <= i < len(self.items):
             return
-        value = self.items[i][0]
+        value = unpack(self.items[i][0])
         self.busy = True
         try:
             if isinstance(value,str):

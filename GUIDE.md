@@ -1,19 +1,20 @@
-## 5. Посмотреть код / Open in VS Code
+# Packaging Nimbo / Сборка Nimbo
 
-Установи Python 3.13 x64 и расширение Python от Microsoft. File → Open Folder → Nimbo. Слева открой main.py. Terminal → New Terminal. Выполняй команды по одной в PowerShell.
+## Development build / Для разработки
 
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
+Follow the [environment setup](README.md#build--сборка). Run `build.cmd` from the project directory. Keep the entire `dist\Nimbo` folder together. To make an installer with NSIS 3 and PyInstaller, use `make-setup.cmd` with a clean output directory.
+
+Подготовьте Python по [инструкции](README.md#build--сборка) и запустите `build.cmd`. Для запуска нужна вся папка `dist\Nimbo`. Чтобы собрать установщик, установите NSIS 3 и запустите `make-setup.cmd`. Если уже есть папка payload, сначала перенесите её в другое место.
+
+## Embedded Python / Встроенный Python
+
+The distribution uses a native launcher and embedded Python 3.13 x64. Keep Nimbo.exe at the root of payload. Place Python, dependencies, application modules and assets in payload/runtime. Include the notices and licenses. Generate the uninstall manifest before NSIS packaging.
+
+В готовой поставке используется отдельный загрузчик [launcher.c](launcher.c). Поместите собранный Nimbo.exe в корень payload, а встроенный Python, зависимости, модули и ресурсы — в payload/runtime. Добавьте лицензии и уведомления. Для готовой папки payload выполните следующие команды.
+
+```bat
+.venv\Scripts\python.exe manifest.py
+makensis installer.nsi
 ```
 
-Закрой приложение через значок перед сборкой. Для сборки следующего установщика установи NSIS 3 с https://nsis.sourceforge.io/Download и запусти make-setup.cmd из папки проекта. Сценарий использует PyInstaller и NSIS. Готовый файл появится рядом с ним. Сборка в чате использует встроенный Python 3.13.12, launcher.c и NSIS, поэтому результат локальной сборки будет отличаться. Перед новой версией исправь номер в installer.nsi, README.md, RELEASE.md и icon.rc.
-
-Open the folder in VS Code, install Python and run the commands above. Exit Nimbo, install NSIS 3, then run make-setup.cmd to package the application on Windows.
-
-## Справка / References
-
-- https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository
-- https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository
-- https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases
+Check the output on Windows before distribution. Проверьте запуск, работу трея, выход и удаление на Windows.

@@ -44,7 +44,12 @@ class Cards(QStyledItemDelegate):
         self.anim.valueChanged.connect(self.slide)
         self.reset()
 
+    def sizeHint(self,option,index):
+        from PySide6.QtCore import QSize
+        return QSize(100,max(76,3*self.view.fontMetrics().height()+24))
+
     def reset(self):
+        self.lines={}
         self.anim.stop()
         self.active = -1
         self.width = 0
@@ -117,7 +122,11 @@ class Cards(QStyledItemDelegate):
         box,dots,pin,trash = self.parts(opt.rect,index.row())
         chosen = opt.state & QStyle.State_Selected
         p.setPen(QPen(accent if chosen else QColor(128,128,128,50),1))
-        p.setBrush(QColor(self.panel.card_color))
+        if self.panel.theme=="night":
+            p.setBrush(QColor(241,232,255,32 if chosen else 24 if opt.state & QStyle.State_MouseOver else 14))
+            p.setPen(QPen(QColor(220,193,255,184) if chosen else QColor(246,236,255,46),1))
+        else:
+            p.setBrush(QColor(self.panel.card_color))
         p.drawRoundedRect(box,9,9)
         p.setPen(ink)
         area = box.adjusted(13,8,-43,-8)
@@ -127,7 +136,12 @@ class Cards(QStyledItemDelegate):
             index.data(Qt.DecorationRole).paint(p,area,Qt.AlignLeft|Qt.AlignVCenter)
         else:
             p.setFont(opt.font)
-            lines = preview_lines(index.data(),opt.font,area.width()-1)
+            key=(index.row(),area.width(),opt.font.key())
+            if key not in self.lines:
+                if len(self.lines)>=32:
+                    self.lines.clear()
+                self.lines[key]=preview_lines(index.data(),opt.font,area.width()-1)
+            lines=self.lines[key]
             h = p.fontMetrics().height()
             y = area.top()+max(0,(area.height()-len(lines)*h)//2)
             for line in lines:

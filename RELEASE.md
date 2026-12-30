@@ -1,9 +1,5 @@
-**Windows 11 x64 • Alpha**
+# Nimbo 0.8.0
 
-Download NimboSetup.exe under Assets. Close the older version first. No separate Python installation required. This update compresses screenshots losslessly and releases preview resources when hidden. The installer is unsigned.
+A new NightFlow theme, smooth scrolling, lossless compression for long text and on-demand previews. The 100-item cap is gone. Size limits still apply. Save any clips you need before quitting the previous version.
 
-Скачайте NimboSetup.exe в разделе Assets. Перед установкой сохраните важные записи и закройте старую версию через значок → Выход. Добавлено сжатие снимков без потери качества и освобождение ресурсов скрытой панели. Установщик без цифровой подписи. Версия для тестирования.
-
-SHA-256 · NimboSetup.exe
-
-`6a190edb277c8bcdcc1d07e2ef1f5fe63a0d733f81ea4e6cfe3661867810f29d`
+Новая тема NightFlow, плавная прокрутка, сжатие длинных текстов без потерь и загрузка миниатюр по мере просмотра. Ограничение в 100 записей снято. Лимиты размера данных сохранены. Перед выходом из старой версии сохраните нужные записи.
