@@ -1,7 +1,7 @@
 Unicode True
 !include "MUI2.nsh"
 !include "x64.nsh"
-Name "Nimbo 0.8.0"
+Name "Nimbo 0.9.0"
 OutFile "NimboSetup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nimbo"
 RequestExecutionLevel user
@@ -19,7 +19,7 @@ Function .onInit
 ${IfNot} ${RunningX64}
  Abort
 ${EndIf}
-MessageBox MB_OKCANCEL "Nimbo 0.8.0 — Windows x64$\r$\nЗакройте старую версию через значок → Выход.$\r$\nУстановить в $INSTDIR? При первом запуске включается автозапуск." IDOK +2
+MessageBox MB_OKCANCEL "Nimbo 0.9.0 — Windows x64$\r$\nЗакройте старую версию через значок → Выход.$\r$\nУстановить в $INSTDIR? При первом запуске включается автозапуск." IDOK +2
 Abort
 FunctionEnd
 Section
@@ -28,7 +28,7 @@ File /r "payload\*"
 WriteUninstaller "$INSTDIR\Uninstall.exe"
 CreateShortCut "$SMPROGRAMS\Nimbo.lnk" "$INSTDIR\Nimbo.exe"
 WriteRegStr HKCU "${KEY}" "DisplayName" "Nimbo"
-WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.8.0"
+WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.9.0"
 WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Nimbo.exe"
 WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Nimbo"

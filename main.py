@@ -51,10 +51,20 @@ class Panel(QWidget):
         layout.setContentsMargins(12,10,12,11)
         layout.setSpacing(6)
         top = QHBoxLayout()
-        top.setSpacing(4)
-        title = QLabel("Nimbo")
+        top.setSpacing(2)
+        title = self.title = QLabel("Nimbo")
+        title.setMinimumWidth(0)
         title.setObjectName("title")
         top.addWidget(title,1)
+        self.book=None
+        self.pad=QPushButton()
+        self.pad.setCheckable(True)
+        self.pad.setAccessibleName("Заметки")
+        self.pad.setToolTip("Заметки (Ctrl+J)")
+        self.pad.setObjectName("glyph")
+        self.pad.setFixedSize(30,30)
+        top.addWidget(self.pad)
+        self.pad.toggled.connect(self.note_mode)
         self.zoom = QPushButton()
         self.zoom.setCheckable(True)
         self.zoom.setToolTip("Поиск по истории (Ctrl+F)")
@@ -104,6 +114,9 @@ class Panel(QWidget):
         self.feedback.timeout.connect(self.reset_tip)
         self.tip.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         layout.addLayout(bottom)
+        self.body=layout
+        QShortcut("Ctrl+J",self,activated=self.pad.toggle)
+        QApplication.instance().aboutToQuit.connect(self.flush_notes)
         QShortcut('Esc',self,activated=self.escape)
         QShortcut('Ctrl+F',self,activated=lambda:self.search_mode(True))
         self.tray = QSystemTrayIcon(self)
@@ -156,7 +169,44 @@ class Panel(QWidget):
         QPixmapCache.setCacheLimit(512)
         self.toggle(False)
 
+    def flush_notes(self):
+        if self.book is not None:
+            self.book.save()
+
+    def note_mode(self,on):
+        if on and self.book is None:
+            from notes import Notebook
+            self.book=Notebook(self)
+            self.body.insertWidget(3,self.book,1)
+        if self.book is None:
+            return
+        if on:
+            self.zoom.setChecked(False)
+            self.filter_delay.stop()
+            self.cards.reset()
+            self.rows.clear()
+        else:
+            self.flush_notes()
+        self.book.setVisible(on)
+        self.title.setText("Заметки" if on else "Nimbo")
+        for w in (self.rows,self.tip,self.clear):
+            w.setVisible(not on)
+        self.zoom.setToolTip("Поиск по истории (Ctrl+F)")
+        if on:
+            if self.book.current is None:
+                if not self.book.pages and not self.book.failed:
+                    self.book.create()
+                else:
+                    self.book.overview()
+            else:
+                self.book.editor.setFocus()
+        else:
+            self.render()
+            self.rows.setFocus()
+
     def search_mode(self, enabled):
+        if enabled and self.pad.isChecked():
+            self.pad.setChecked(False)
         if self.zoom.isChecked() != enabled:
             self.zoom.setChecked(enabled)
             return
@@ -169,7 +219,12 @@ class Panel(QWidget):
             self.rows.setFocus()
 
     def escape(self):
-        if self.zoom.isChecked():
+        if self.pad.isChecked():
+            if self.book.current is not None:
+                self.book.overview()
+            else:
+                self.pad.setChecked(False)
+        elif self.zoom.isChecked():
             self.zoom.setChecked(False)
         else:
             self.hide()
@@ -380,6 +435,31 @@ class Panel(QWidget):
         painter.drawEllipse(4,4,19,19)
         painter.drawLine(21,21,31,31)
         painter.end()
+        page=QPixmap(40,40)
+        page.fill(Qt.transparent)
+        pen=QPainter(page)
+        pen.setRenderHint(QPainter.Antialiasing)
+        pen.setPen(QPen(QColor(fg),2.8,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin))
+        outline=QPainterPath()
+        outline.moveTo(10,4)
+        outline.lineTo(30,4)
+        outline.quadTo(35,4,35,9)
+        outline.lineTo(35,25)
+        outline.lineTo(24,36)
+        outline.lineTo(10,36)
+        outline.quadTo(5,36,5,31)
+        outline.lineTo(5,9)
+        outline.quadTo(5,4,10,4)
+        outline.moveTo(24,35)
+        outline.lineTo(24,29)
+        outline.quadTo(24,25,28,25)
+        outline.lineTo(34,25)
+        pen.drawPath(outline)
+        pen.drawLine(12,13,28,13)
+        pen.drawLine(12,20,22,20)
+        pen.end()
+        self.pad.setIcon(QIcon(page))
+        self.pad.setIconSize(QSize(19,19))
         self.zoom.setIcon(QIcon(glass))
         self.zoom.setIconSize(QSize(17,17))
         self.tray.setIcon(icon)
@@ -394,13 +474,15 @@ class Panel(QWidget):
             QMenu {{background:{bg};padding:5px}}
             QMenu::item {{padding:7px 23px;border-radius:5px}}
             QPushButton,QLineEdit {{background:{surface};border:1px solid {edge};border-radius:8px;padding:8px}}
-            QPushButton {{font-size:9pt;padding:6px 9px;border-radius:6px}}
+            QPushButton {{font-size:9pt;padding:6px 7px;border-radius:6px}}
             QPushButton#glyph {{background:transparent;padding:0;border:none;font-size:14pt}}
             QPushButton#glyph:hover,QPushButton#glyph:checked {{background:{surface}}}
             QPushButton:hover,QMenu::item:selected {{background:{hover}}}
             QPushButton#primary {{background:{accent};color:{ink};font-weight:600}}
             QLineEdit {{padding:9px 12px;border-bottom:2px solid {muted}}}
             QLineEdit:focus {{border-bottom:2px solid {accent}}}
+            QPlainTextEdit {{background:{surface};border:1px solid {edge};border-radius:11px;padding:8px;selection-background-color:{accent};selection-color:{ink};font-size:11pt}}
+            QPlainTextEdit:focus {{border:1px solid {accent}}}
             QListView {{border:none;outline:0}}
             QListWidget::item {{background:{surface};border:1px solid {edge};border-radius:10px;padding:14px;margin:3px 0px}}
             QListWidget::item:hover {{background:{hover}}}
@@ -440,6 +522,7 @@ class Panel(QWidget):
         self.zoom.setChecked(False)
         self.move(area.right()-self.width()-10,area.bottom()-self.height()-10)
         self.search.clear()
+        self.pad.setChecked(False)
         self.render()
         self.show()
         self.raise_()
@@ -447,6 +530,7 @@ class Panel(QWidget):
         self.rows.setFocus()
 
     def hideEvent(self,event):
+        self.flush_notes()
         self.clock.stop()
         self.filter_delay.stop()
         self.theme_timer.stop()
@@ -512,6 +596,8 @@ class Panel(QWidget):
 
     def render(self):
         self.filter_delay.stop()
+        if self.pad.isChecked():
+            return
         self.clear.setEnabled(bool(self.items))
         self.cards.reset()
         self.rows.rebuild(self.items,self.search.text().casefold())
@@ -539,7 +625,7 @@ class Panel(QWidget):
     def clear_all(self):
         if not self.items:
             return
-        if QMessageBox.question(self,"Nimbo","Удалить все записи Nimbo, включая закреплённые?",
+        if QMessageBox.question(self,"Nimbo","Очистить историю буфера, включая закреплённые записи? Заметки останутся.",
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
             self.items.clear()
             self.render()
